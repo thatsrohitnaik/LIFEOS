@@ -1,0 +1,9 @@
+{
+  "name": "Life OS",
+  "short_name": "Life OS",
+  "description": "A local-first modular personal operating system.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e8ebf1",
+  "theme_color": "#e8ebf1"
+}

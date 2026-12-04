@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-surface text-ink antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  .neu-card {
+    @apply rounded-2xl bg-surface shadow-neu;
+  }
+
+  .neu-button {
+    @apply rounded-xl bg-surface shadow-neu-sm transition active:shadow-neu-inset;
+  }
+
+  .neu-input {
+    @apply rounded-xl bg-surface shadow-neu-inset outline-none;
+  }
+}
