@@ -4,21 +4,30 @@ A local-first, modular personal operating system. The shell hosts focused
 mini-applications ("modules"), starting with **Health**.
 
 **Zero-server by design:** all user data lives on the device. No cloud
-database, no auth server, no telemetry.
+database, no auth server, no analytics, no telemetry.
 
-## Status — Foundation build
+## Status — Data layer + Health MVP UI
 
-This pass establishes the architecture only (no feature screens yet):
-
-- [x] Vite + React 19 + TypeScript (strict) + Tailwind CSS (neumorphic tokens)
-- [x] Zustand core OS store (module registry, launcher, quick-add & backup toggles)
-- [x] Core contracts: `BaseEntity`, `ModuleDefinition`, `CrossModuleLink`, `BackupSource`
-- [x] Repository pattern with a working **localStorage adapter** (Phase 1)
-- [x] JSON backup engine: export, validate, download, and restore
-- [x] Full health domain types (vitals, staples, meals, reports, biomarkers, protocols, logs)
-- [x] Health repository wiring + isolated `useHealthStore` slice + module manifest
-- [x] Minimal shell with module launcher and functional backup dialog
-- [ ] Feature views: vitals, nutrition, records, protocols (next passes)
+- [x] **Step 1 — Core OS + storage engine**
+  - `BaseEntity` with `deletedAt` soft-delete support
+  - `ModuleManifest` and `CrossModuleLink` contracts
+  - `StorageRepository<T>` async interface
+  - `LocalStorageAdapter<T>` namespaced under `lifeos:<collection>`
+  - `BackupService` with full export / validated import (`merge` or `replace`)
+- [x] **Step 2 — Health domain models** (all extend `BaseEntity`)
+- [x] **Step 3 — Health repositories + safe staple seed + common biomarker definitions**
+- [x] **Step 4 — Zustand stores**
+  - `useOSStore`: modules, active module, quick-add/backup triggers, data revision
+  - `useHealthStore`: hydrate + all logging actions + computed selectors
+- [x] **Step 5 — Neumorphic OS shell + Health MVP**
+  - Top bar: title, Quick Add, Backup/Restore
+  - Module launcher
+  - Body & Vitals: entry form, summary tiles, weight trend chart, recent entries
+  - Nutrition & Macros: daily progress vs editable targets, staple picker,
+    snapshot meal logging, staple manager
+  - Medical Vault: reports, biomarker rows, out-of-range highlighting, trend chart
+  - Protocols & Notes: supplement/habit/guideline creation + 7-day check-in grid
+- [x] `npm run typecheck` and `npm run build` pass with zero errors
 
 ## Run it
 
@@ -34,18 +43,23 @@ npm run build      # typecheck + production build
 ```
 src/
 ├── core/
-│   ├── components/      # OS shell + neumorphic UI primitives (Button, Card, Input)
-│   ├── storage/         # Repository interface, LocalRepository adapter, JSON backup engine
-│   ├── store/           # Core OS Zustand store
-│   ├── types/           # BaseEntity, ModuleDefinition, CrossModuleLink, BackupSource
-│   └── utils/           # On-device id generation
+│   ├── components/          # AppShell + neumorphic UI primitives
+│   ├── storage/
+│   │   ├── StorageRepository.ts   # async repository contract
+│   │   ├── LocalStorageAdapter.ts # Phase 1 localStorage adapter
+│   │   ├── BackupService.ts       # export / validated import
+│   │   └── index.ts
+│   ├── store/useOSStore.ts  # global OS store
+│   ├── types/index.ts       # BaseEntity, ModuleManifest, CrossModuleLink
+│   └── utils/id.ts          # on-device UUID generation
 ├── modules/
 │   └── health/
-│       ├── components/  # Feature views (next passes)
-│       ├── data/        # Repositories + default food staples seed
-│       ├── store/       # useHealthStore (isolated Zustand slice)
-│       ├── types.ts     # All health entities
-│       └── index.ts     # Module registration manifest
+│       ├── components/      # HealthModule + four sub-module views
+│       ├── data/            # repositories, defaults/seed, pure computations
+│       ├── store/           # useHealthStore (isolated slice)
+│       ├── utils/format.ts  # local date/number helpers
+│       ├── types.ts         # all health entities
+│       └── index.ts         # module registration manifest
 ├── App.tsx
 ├── main.tsx
 └── index.css
@@ -53,38 +67,56 @@ src/
 
 ## Architecture rules
 
-1. **Core owns the contracts.** Modules expose only a `ModuleDefinition` manifest;
-   they never import another module's internal state.
-2. **All data access goes through `Repository<T>`.** Methods are async so the
-   localStorage adapter can be replaced by SQLite (OPFS / Capacitor) without
-   touching UI code.
-3. **Snapshots over references.** Meal logs store macro values at creation time,
-   so editing a food staple never rewrites history.
-4. **Data is portable.** The backup engine snapshots every registered collection
-   into one JSON file and restores only known collections.
+1. **Zero-server.** No backend APIs, cloud databases, external auth or analytics.
+2. **Data layer first.** Domain types → repository interfaces → adapter → stores → UI.
+3. **Swap-ready storage.** Every read/write goes through `StorageRepository<T>`;
+   all methods are async so SQLite (OPFS / Capacitor) can replace localStorage
+   without touching stores or components.
+4. **Strict module isolation.** Health imports only `src/core/` contracts. Future
+   modules (finance, vehicles) must do the same; shared relations use
+   `CrossModuleLink`.
+5. **Soft delete.** `softDelete(id)` stamps `deletedAt`; normal reads hide the row
+   while backups preserve it.
+6. **Macro snapshots.** `logMeal` copies staple macros (× servings) onto the meal,
+   so editing a staple never rewrites history.
+7. **Portable data.** Backups bundle every `lifeos:*` collection into one JSON file.
 
 ## Storage keys
 
-Collections are stored as JSON arrays under the `lifeos:` prefix:
+| Key                            | Entity           |
+| ------------------------------ | ---------------- |
+| `lifeos:health.vitals`         | `VitalLog`       |
+| `lifeos:health.food_staples`   | `FoodStaple`     |
+| `lifeos:health.meals`          | `MealLog`        |
+| `lifeos:health.reports`        | `HealthReport`   |
+| `lifeos:health.biomarkers`     | `BiomarkerEntry` |
+| `lifeos:health.protocols`      | `HealthProtocol` |
+| `lifeos:health.protocol_logs`  | `ProtocolLog`    |
+| `lifeos:health.settings`       | `HealthSettings` |
 
-| Key                        | Entity        |
-| -------------------------- | ------------- |
-| `lifeos:health.vitals`     | `VitalRecord` |
-| `lifeos:health.food_staples` | `FoodStaple` |
-| `lifeos:health.meals`      | `MealLog`     |
-| `lifeos:health.reports`    | `HealthReport`|
-| `lifeos:health.biomarkers` | `Biomarker`   |
-| `lifeos:health.protocols`  | `Protocol`    |
-| `lifeos:health.protocol_logs` | `ProtocolLog` |
+## Backup format
+
+```json
+{
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-04T00:00:00.000Z",
+  "collections": {
+    "health.vitals": [],
+    "health.meals": []
+  }
+}
+```
+
+Import validates schema version, collection shapes and entity timestamps before
+writing. `merge` upserts by id and keeps the newer `updatedAt`; `replace` clears
+all `lifeos:*` keys first.
 
 ## Next steps
 
-1. **Vitals view** — entry form + trend charts (weight, sleep, water, resting HR).
-2. **Nutrition view** — daily targets, staple picker, meal log with snapshot macros.
-3. **Medical Vault** — reports + biomarkers with local file references.
-4. **Protocols** — schedules, checklists and daily completion logs.
-5. **Phase 2 storage** — SQLite adapter (OPFS web / Capacitor native) behind the
-   existing repository interface.
-6. **PWA + Capacitor packaging** — manifest is in place; add service worker and
-   native shells after feature work.
-# LIFEOS
+1. **Phase 2 storage** — SQLite adapter (OPFS web / Capacitor native) behind the
+   existing `StorageRepository<T>` interface.
+2. **Local file attachments** — store medical files in IndexedDB/OPFS and reference
+   them via `HealthReport.localFileRef`.
+3. **PWA + Capacitor packaging** — service worker, install prompt and native shells.
+4. **Additional modules** — finance, vehicles, etc., each isolated under
+   `src/modules/<name>/` and registered through a `ModuleManifest`.

@@ -1,27 +1,26 @@
-import { LocalRepository } from '../../../core/storage';
-import type { BackupSource } from '../../../core/types';
+import { LocalStorageAdapter } from '../../../core/storage';
 import type {
-  Biomarker,
+  BiomarkerEntry,
   FoodStaple,
+  HealthProtocol,
   HealthReport,
+  HealthSettings,
   MealLog,
-  Protocol,
   ProtocolLog,
-  VitalRecord,
+  VitalLog,
 } from '../types';
 
 /**
- * One repository per health collection. Collection keys are namespaced under
- * `lifeos:health.*` in localStorage and mirrored 1:1 by a future SQLite schema.
+ * One repository per Health collection. Collections are namespaced under
+ * `lifeos:health.*` and map 1:1 to a future SQLite schema.
  */
 export const healthRepositories = {
-  vitals: new LocalRepository<VitalRecord>('health.vitals'),
-  foodStaples: new LocalRepository<FoodStaple>('health.food_staples'),
-  meals: new LocalRepository<MealLog>('health.meals'),
-  reports: new LocalRepository<HealthReport>('health.reports'),
-  biomarkers: new LocalRepository<Biomarker>('health.biomarkers'),
-  protocols: new LocalRepository<Protocol>('health.protocols'),
-  protocolLogs: new LocalRepository<ProtocolLog>('health.protocol_logs'),
+  vitals: new LocalStorageAdapter<VitalLog>('health.vitals'),
+  foodStaples: new LocalStorageAdapter<FoodStaple>('health.food_staples'),
+  meals: new LocalStorageAdapter<MealLog>('health.meals'),
+  reports: new LocalStorageAdapter<HealthReport>('health.reports'),
+  biomarkers: new LocalStorageAdapter<BiomarkerEntry>('health.biomarkers'),
+  protocols: new LocalStorageAdapter<HealthProtocol>('health.protocols'),
+  protocolLogs: new LocalStorageAdapter<ProtocolLog>('health.protocol_logs'),
+  settings: new LocalStorageAdapter<HealthSettings>('health.settings'),
 };
-
-export const healthBackupSources: readonly BackupSource[] = Object.values(healthRepositories);

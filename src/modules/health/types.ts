@@ -5,7 +5,7 @@ export type ReportCategory = 'blood_work' | 'prescription' | 'imaging' | 'consul
 export type ProtocolCategory = 'supplement' | 'habit' | 'guideline';
 
 /** Priority 1 — Body & Vitals. */
-export interface VitalRecord extends BaseEntity {
+export interface VitalLog extends BaseEntity {
   recordedAt: string;
   weightKg?: number;
   waterMl?: number;
@@ -28,8 +28,8 @@ export interface FoodStaple extends BaseEntity {
 
 /**
  * Priority 2 — Nutrition: daily meal entries.
- * Macro values are snapshotted at creation so later staple edits never
- * rewrite historical logs.
+ * Macro values are snapshotted at creation so editing a staple later never
+ * rewrites historical logs.
  */
 export interface MealLog extends BaseEntity {
   eatenAt: string;
@@ -49,14 +49,14 @@ export interface HealthReport extends BaseEntity {
   reportDate: string;
   category: ReportCategory;
   title: string;
-  doctorOrLab: string;
-  /** Local-only reference (e.g. IndexedDB/OPFS key). Never a remote URL. */
+  doctorOrLab?: string;
+  /** Local-only file reference (e.g. IndexedDB/OPFS key). Never a remote URL. */
   localFileRef?: string;
   summaryNotes?: string;
 }
 
 /** Priority 3 — Medical Vault: extracted biomarker values. */
-export interface Biomarker extends BaseEntity {
+export interface BiomarkerEntry extends BaseEntity {
   reportId: string;
   /** Normalized key, e.g. "VIT_D", "HBA1C", "LDL". */
   markerCode: string;
@@ -68,7 +68,7 @@ export interface Biomarker extends BaseEntity {
 }
 
 /** Priority 4 — Protocols & Notes: routines, stacks and guidelines. */
-export interface Protocol extends BaseEntity {
+export interface HealthProtocol extends BaseEntity {
   category: ProtocolCategory;
   title: string;
   scheduleRule: string;
@@ -83,4 +83,16 @@ export interface ProtocolLog extends BaseEntity {
   completedDate: string;
   /** Exact completion timestamp, ISO 8601. */
   completedAt: string;
+}
+
+/** Editable daily nutrition goals (single local settings row). */
+export interface NutritionTargets {
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatsG: number;
+}
+
+export interface HealthSettings extends BaseEntity {
+  nutritionTargets: NutritionTargets;
 }

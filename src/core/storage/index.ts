@@ -1,12 +1,10 @@
-export type { Repository } from './repository';
-export { LocalRepository, LOCAL_STORAGE_PREFIX } from './localAdapter';
-export type { BackupFile } from './backup';
+export type { StorageRepository } from './StorageRepository';
+export { LocalStorageAdapter, STORAGE_NAMESPACE, storageKeyFor } from './LocalStorageAdapter';
+export type { BackupPayload, ImportMode } from './BackupService';
 export {
-  BACKUP_APP_ID,
   BACKUP_SCHEMA_VERSION,
-  createBackup,
-  serializeBackup,
-  parseBackup,
-  downloadBackup,
-  importBackup,
-} from './backup';
+  parseBackupPayload,
+  exportFullBackup,
+  importFullBackup,
+  downloadBackupFile,
+} from './BackupService';
