@@ -1,5 +1,22 @@
 import { create } from 'zustand';
-import type { ModuleManifest } from '../types';
+import type { ModuleManifest, ToastMessage, ToastType } from '../types';
+import { createId } from '../utils/id';
+
+const LAST_BACKUP_KEY = 'lifeos-ui:lastBackupAt';
+
+function readLastBackupAt(): string | null {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+    return null;
+  }
+  return window.localStorage.getItem(LAST_BACKUP_KEY);
+}
+
+function persistLastBackupAt(value: string): void {
+  if (typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+    return;
+  }
+  window.localStorage.setItem(LAST_BACKUP_KEY, value);
+}
 
 interface OSState {
   modules: ModuleManifest[];
@@ -10,6 +27,11 @@ interface OSState {
   quickAddIntent: string | null;
   /** Bumped after a backup restore so modules rehydrate their stores. */
   dataRevision: number;
+  /** Bumped whenever any module writes data, for lightweight shell indicators. */
+  recordsRevision: number;
+  /** Local-only metadata: when the user last exported a backup. */
+  lastBackupAt: string | null;
+  toasts: ToastMessage[];
   registerModules: (modules: readonly ModuleManifest[]) => void;
   setActiveModule: (moduleId: string | null) => void;
   openQuickAdd: () => void;
@@ -19,6 +41,10 @@ interface OSState {
   openBackup: () => void;
   closeBackup: () => void;
   notifyDataChanged: () => void;
+  notifyRecordsChanged: () => void;
+  markBackupCompleted: () => void;
+  showToast: (message: string, type?: ToastType) => void;
+  dismissToast: (toastId: string) => void;
 }
 
 export const useOSStore = create<OSState>((set) => ({
@@ -28,6 +54,9 @@ export const useOSStore = create<OSState>((set) => ({
   isBackupOpen: false,
   quickAddIntent: null,
   dataRevision: 0,
+  recordsRevision: 0,
+  lastBackupAt: readLastBackupAt(),
+  toasts: [],
 
   registerModules: (modules) =>
     set((state) => {
@@ -47,5 +76,29 @@ export const useOSStore = create<OSState>((set) => ({
   clearQuickAddIntent: () => set({ quickAddIntent: null }),
   openBackup: () => set({ isBackupOpen: true }),
   closeBackup: () => set({ isBackupOpen: false }),
-  notifyDataChanged: () => set((state) => ({ dataRevision: state.dataRevision + 1 })),
+  notifyDataChanged: () =>
+    set((state) => ({
+      dataRevision: state.dataRevision + 1,
+      recordsRevision: state.recordsRevision + 1,
+    })),
+  notifyRecordsChanged: () =>
+    set((state) => ({ recordsRevision: state.recordsRevision + 1 })),
+  markBackupCompleted: () => {
+    const completedAt = new Date().toISOString();
+    persistLastBackupAt(completedAt);
+    set({ lastBackupAt: completedAt });
+  },
+
+  showToast: (message, type = 'success') =>
+    set((state) => ({
+      toasts: [
+        ...state.toasts.slice(-2),
+        { id: createId(), message, type },
+      ],
+    })),
+
+  dismissToast: (toastId) =>
+    set((state) => ({
+      toasts: state.toasts.filter((toast) => toast.id !== toastId),
+    })),
 }));

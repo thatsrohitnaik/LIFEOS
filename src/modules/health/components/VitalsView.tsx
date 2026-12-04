@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { EmptyStateCard } from '../../../core/components/EmptyStateCard';
 import { Button } from '../../../core/components/ui/Button';
 import { Card } from '../../../core/components/ui/Card';
 import { Field } from '../../../core/components/ui/Field';
@@ -54,6 +55,7 @@ export function VitalsView() {
   const [form, setForm] = useState<VitalsFormState>(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const weightInputRef = useRef<HTMLInputElement>(null);
 
   const sortedVitals = useMemo(
     () => [...vitals].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
@@ -86,6 +88,16 @@ export function VitalsView() {
 
   function updateField<K extends keyof VitalsFormState>(key: K, value: VitalsFormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  function addWater(amountMl: number) {
+    const current = parseOptionalNumber(form.waterMl) ?? 0;
+    updateField('waterMl', String(current + amountMl));
+  }
+
+  function handleStartVitals() {
+    weightInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    weightInputRef.current?.focus();
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -161,9 +173,14 @@ export function VitalsView() {
         <Card>
           <h3 className="font-medium">Recent entries</h3>
           {sortedVitals.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-soft">
-              No vitals logged yet. Add your first entry on the right.
-            </p>
+            <div className="mt-3">
+              <EmptyStateCard
+                title="Start your baseline vitals"
+                description="Log your weight, daily water intake, or sleep hours. Everything stays privately on this device and builds your trend chart over time."
+                primaryActionLabel="+ Log First Vitals"
+                onPrimaryAction={handleStartVitals}
+              />
+            </div>
           ) : (
             <ul className="mt-3 flex flex-col gap-3">
               {sortedVitals.slice(0, 10).map((vital) => (
@@ -213,24 +230,41 @@ export function VitalsView() {
           <div className="grid grid-cols-2 gap-3">
             <Field label="Weight (kg)">
               <Input
+                ref={weightInputRef}
                 inputMode="decimal"
-                placeholder="72.5"
+                placeholder="e.g., 74.5"
                 value={form.weightKg}
                 onChange={(event) => updateField('weightKg', event.target.value)}
               />
             </Field>
             <Field label="Water (ml)">
-              <Input
-                inputMode="numeric"
-                placeholder="500"
-                value={form.waterMl}
-                onChange={(event) => updateField('waterMl', event.target.value)}
-              />
+              <div className="flex flex-col gap-1.5">
+                <Input
+                  inputMode="numeric"
+                  placeholder="e.g., 2500"
+                  value={form.waterMl}
+                  onChange={(event) => updateField('waterMl', event.target.value)}
+                />
+                <div className="flex gap-1.5">
+                  <Button
+                    className="px-2 py-1 text-xs"
+                    onClick={() => addWater(250)}
+                  >
+                    +250 ml
+                  </Button>
+                  <Button
+                    className="px-2 py-1 text-xs"
+                    onClick={() => addWater(500)}
+                  >
+                    +500 ml
+                  </Button>
+                </div>
+              </div>
             </Field>
             <Field label="Sleep (hours)">
               <Input
                 inputMode="decimal"
-                placeholder="7.5"
+                placeholder="e.g., 7.5"
                 value={form.sleepHours}
                 onChange={(event) => updateField('sleepHours', event.target.value)}
               />

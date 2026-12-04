@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { EntityInput } from '../../../core/types';
+import type { EntityInput, ToastType } from '../../../core/types';
+import { useOSStore } from '../../../core/store/useOSStore';
 import {
   computeBiomarkerTrend,
   computeDailyNutritionSummary,
@@ -9,6 +10,7 @@ import {
 } from '../data/compute';
 import { DEFAULT_NUTRITION_TARGETS } from '../data/defaults';
 import { healthRepositories } from '../data/repositories';
+import { loadSampleFoodStaples, loadSampleProtocols } from '../data/seed';
 import type {
   BiomarkerEntry,
   FoodStaple,
@@ -21,6 +23,7 @@ import type {
   ProtocolLog,
   VitalLog,
 } from '../types';
+import { formatNumber } from '../utils/format';
 
 export interface LogMealInput {
   eatenAt: string;
@@ -55,11 +58,13 @@ interface HealthState {
   logVital: (input: EntityInput<VitalLog>) => Promise<VitalLog>;
   addFoodStaple: (input: EntityInput<FoodStaple>) => Promise<FoodStaple>;
   toggleStapleFavorite: (stapleId: string) => Promise<FoodStaple | null>;
+  loadSampleStaples: () => Promise<FoodStaple[]>;
   logMeal: (input: LogMealInput) => Promise<MealLog>;
   addReportWithBiomarkers: (
     input: AddReportInput,
   ) => Promise<{ report: HealthReport; biomarkers: BiomarkerEntry[] }>;
   addHealthProtocol: (input: EntityInput<HealthProtocol>) => Promise<HealthProtocol>;
+  loadStarterProtocols: () => Promise<HealthProtocol[]>;
   toggleProtocolForDate: (protocolId: string, completedDate: string) => Promise<boolean>;
   updateNutritionTargets: (targets: NutritionTargets) => Promise<void>;
   getDailyNutritionSummary: (date: string) => DailyNutritionSummary;
@@ -70,6 +75,13 @@ interface HealthState {
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+/** Confirms a local write and lets shell-level indicators refresh. */
+function notifyLocalMutation(message: string, type: ToastType = 'success'): void {
+  const osStore = useOSStore.getState();
+  osStore.notifyRecordsChanged();
+  osStore.showToast(message, type);
 }
 
 /**
@@ -116,12 +128,22 @@ export const useHealthStore = create<HealthState>((set, get) => ({
   logVital: async (input) => {
     const created = await healthRepositories.vitals.create(input);
     set((state) => ({ vitals: [...state.vitals, created] }));
+
+    if (created.weightKg !== undefined) {
+      notifyLocalMutation(`Saved locally • ${formatNumber(created.weightKg)} kg`);
+    } else if (created.waterMl !== undefined) {
+      notifyLocalMutation(`Saved locally • ${formatNumber(created.waterMl, 0)} ml`);
+    } else {
+      notifyLocalMutation('Vitals saved locally');
+    }
+
     return created;
   },
 
   addFoodStaple: async (input) => {
     const created = await healthRepositories.foodStaples.create(input);
     set((state) => ({ staples: [...state.staples, created] }));
+    notifyLocalMutation(`Staple saved locally • ${created.name}`);
     return created;
   },
 
@@ -141,7 +163,22 @@ export const useHealthStore = create<HealthState>((set, get) => ({
     set((state) => ({
       staples: state.staples.map((staple) => (staple.id === updated.id ? updated : staple)),
     }));
+    notifyLocalMutation('Staple updated locally');
     return updated;
+  },
+
+  loadSampleStaples: async () => {
+    const created = await loadSampleFoodStaples();
+    if (created.length === 0) {
+      useOSStore.getState().showToast('Sample staples are already saved', 'info');
+      return created;
+    }
+
+    set((state) => ({ staples: [...state.staples, ...created] }));
+    notifyLocalMutation(
+      `${created.length} sample staple${created.length === 1 ? '' : 's'} loaded locally`,
+    );
+    return created;
   },
 
   logMeal: async (input) => {
@@ -187,6 +224,9 @@ export const useHealthStore = create<HealthState>((set, get) => ({
     });
 
     set((state) => ({ meals: [...state.meals, created] }));
+    notifyLocalMutation(
+      `Meal saved locally • ${formatNumber(created.calories, 0)} kcal`,
+    );
     return created;
   },
 
@@ -203,12 +243,28 @@ export const useHealthStore = create<HealthState>((set, get) => ({
       biomarkers: [...state.biomarkers, ...biomarkers],
     }));
 
+    notifyLocalMutation(`Report saved locally • ${report.title}`);
     return { report, biomarkers };
   },
 
   addHealthProtocol: async (input) => {
     const created = await healthRepositories.protocols.create(input);
     set((state) => ({ protocols: [...state.protocols, created] }));
+    notifyLocalMutation(`Protocol saved locally • ${created.title}`);
+    return created;
+  },
+
+  loadStarterProtocols: async () => {
+    const created = await loadSampleProtocols();
+    if (created.length === 0) {
+      useOSStore.getState().showToast('Starter habits are already saved', 'info');
+      return created;
+    }
+
+    set((state) => ({ protocols: [...state.protocols, ...created] }));
+    notifyLocalMutation(
+      `${created.length} starter habit${created.length === 1 ? '' : 's'} loaded locally`,
+    );
     return created;
   },
 
@@ -222,6 +278,7 @@ export const useHealthStore = create<HealthState>((set, get) => ({
       set((state) => ({
         protocolLogs: state.protocolLogs.filter((log) => log.id !== existing.id),
       }));
+      notifyLocalMutation('Check-in removed locally', 'info');
       return false;
     }
 
@@ -231,6 +288,7 @@ export const useHealthStore = create<HealthState>((set, get) => ({
       completedAt: new Date().toISOString(),
     });
     set((state) => ({ protocolLogs: [...state.protocolLogs, created] }));
+    notifyLocalMutation('Check-in saved locally');
     return true;
   },
 
@@ -242,6 +300,7 @@ export const useHealthStore = create<HealthState>((set, get) => ({
 
     if (saved) {
       set({ settings: saved });
+      notifyLocalMutation('Targets saved locally');
     }
   },
 

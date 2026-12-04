@@ -15,18 +15,23 @@ database, no auth server, no analytics, no telemetry.
   - `LocalStorageAdapter<T>` namespaced under `lifeos:<collection>`
   - `BackupService` with full export / validated import (`merge` or `replace`)
 - [x] **Step 2 — Health domain models** (all extend `BaseEntity`)
-- [x] **Step 3 — Health repositories + safe staple seed + common biomarker definitions**
+- [x] **Step 3 — Health repositories + explicit starter loaders**
+  - `loadSampleFoodStaples()` and `loadSampleProtocols()` only run from user buttons
+  - Existing user data is never overwritten
+  - Common biomarker definitions for prefilling reports
 - [x] **Step 4 — Zustand stores**
-  - `useOSStore`: modules, active module, quick-add/backup triggers, data revision
-  - `useHealthStore`: hydrate + all logging actions + computed selectors
-- [x] **Step 5 — Neumorphic OS shell + Health MVP**
-  - Top bar: title, Quick Add, Backup/Restore
-  - Module launcher
-  - Body & Vitals: entry form, summary tiles, weight trend chart, recent entries
-  - Nutrition & Macros: daily progress vs editable targets, staple picker,
-    snapshot meal logging, staple manager
-  - Medical Vault: reports, biomarker rows, out-of-range highlighting, trend chart
-  - Protocols & Notes: supplement/habit/guideline creation + 7-day check-in grid
+  - `useOSStore`: modules, active module, quick-add/backup triggers, toast queue,
+    `lastBackupAt`, data + record revisions
+  - `useHealthStore`: hydrate, logging actions, starter loaders, computed selectors
+- [x] **Step 5 — Guided neumorphic OS shell + Health MVP**
+  - Top bar: Life OS title, `On-Device • 100% Local` trust badge, backup reminder,
+    Quick Add, Backup/Restore
+  - Reusable `EmptyStateCard`, dismissible `InfoBanner`, auto-dismiss `ToastContainer`
+  - Health “Today’s Focus” strip with tappable Vitals, Nutrition and Protocol status
+  - Body & Vitals: guided baseline empty state, water quick-add buttons, trend chart
+  - Nutrition & Macros: info banner, sample staples, targets/progress, snapshot logging
+  - Medical Vault: guided empty state, biomarker helper copy, trend chart
+  - Protocols & Notes: guided empty state, starter habits, 7-day check-in grid
 - [x] `npm run typecheck` and `npm run build` pass with zero errors
 
 ## Run it
@@ -43,7 +48,7 @@ npm run build      # typecheck + production build
 ```
 src/
 ├── core/
-│   ├── components/          # AppShell + neumorphic UI primitives
+│   ├── components/          # AppShell, trust badge, toasts, banners, empty states
 │   ├── storage/
 │   │   ├── StorageRepository.ts   # async repository contract
 │   │   ├── LocalStorageAdapter.ts # Phase 1 localStorage adapter
@@ -55,7 +60,7 @@ src/
 ├── modules/
 │   └── health/
 │       ├── components/      # HealthModule + four sub-module views
-│       ├── data/            # repositories, defaults/seed, pure computations
+│       ├── data/            # repositories, samples/starters, pure computations
 │       ├── store/           # useHealthStore (isolated slice)
 │       ├── utils/format.ts  # local date/number helpers
 │       ├── types.ts         # all health entities
@@ -80,6 +85,10 @@ src/
 6. **Macro snapshots.** `logMeal` copies staple macros (× servings) onto the meal,
    so editing a staple never rewrites history.
 7. **Portable data.** Backups bundle every `lifeos:*` collection into one JSON file.
+8. **Explicit samples.** Starter staples and protocols are inserted only through
+   user-triggered buttons; existing names/titles are skipped, never overwritten.
+9. **Shell metadata stays local.** Backup timestamps and dismissed UI hints use
+   `lifeos-ui:*` keys and are not treated as health data.
 
 ## Storage keys
 

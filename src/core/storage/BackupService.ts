@@ -117,6 +117,19 @@ export function parseBackupPayload(jsonString: string): BackupPayload {
   };
 }
 
+/** Counts locally stored records without exposing module internals to the shell. */
+export function countLocalRecords(): number {
+  if (!browserStorageAvailable()) {
+    return 0;
+  }
+
+  return listBackupKeys().reduce(
+    (total, key) =>
+      total + parseStoredArray(window.localStorage.getItem(key)).length,
+    0,
+  );
+}
+
 /** Bundles every `lifeos:*` collection into a downloadable JSON string. */
 export async function exportFullBackup(): Promise<string> {
   if (!browserStorageAvailable()) {

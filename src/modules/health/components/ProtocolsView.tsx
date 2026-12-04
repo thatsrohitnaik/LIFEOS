@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { EmptyStateCard } from '../../../core/components/EmptyStateCard';
 import { Button } from '../../../core/components/ui/Button';
 import { Card } from '../../../core/components/ui/Card';
 import { Field } from '../../../core/components/ui/Field';
@@ -31,6 +32,7 @@ export function ProtocolsView() {
   const protocols = useHealthStore((state) => state.protocols);
   const protocolLogs = useHealthStore((state) => state.protocolLogs);
   const addHealthProtocol = useHealthStore((state) => state.addHealthProtocol);
+  const loadStarterProtocols = useHealthStore((state) => state.loadStarterProtocols);
   const toggleProtocolForDate = useHealthStore((state) => state.toggleProtocolForDate);
 
   const [form, setForm] = useState({
@@ -42,6 +44,8 @@ export function ProtocolsView() {
   });
   const [message, setMessage] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [isLoadingStarters, setIsLoadingStarters] = useState(false);
+  const protocolTitleRef = useRef<HTMLInputElement>(null);
 
   const today = todayDateString();
   const weekDays = useMemo(
@@ -72,6 +76,27 @@ export function ProtocolsView() {
   }, 0);
   const weekPossible = activeProtocols.length * weekDays.length;
   const adherence = weekPossible > 0 ? Math.round((weekCompleted / weekPossible) * 100) : 0;
+
+  function handleAddProtocol() {
+    protocolTitleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    protocolTitleRef.current?.focus();
+  }
+
+  async function handleLoadStarters() {
+    if (isLoadingStarters) {
+      return;
+    }
+    setIsLoadingStarters(true);
+    try {
+      await loadStarterProtocols();
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : 'Could not load starter habits.',
+      );
+    } finally {
+      setIsLoadingStarters(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,9 +161,18 @@ export function ProtocolsView() {
           <Card>
             <h3 className="font-medium">Protocols</h3>
             {protocols.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-soft">
-                No protocols yet. Add a supplement stack, habit or guideline on the right.
-              </p>
+              <div className="mt-3">
+                <EmptyStateCard
+                  title="Build your daily health checklist"
+                  description="Add supplements, hydration rules, or daily habits you want to check off each day."
+                  primaryActionLabel="+ Add Protocol"
+                  onPrimaryAction={handleAddProtocol}
+                  secondaryActionLabel={
+                    isLoadingStarters ? 'Loading…' : 'Load Starter Habits'
+                  }
+                  onSecondaryAction={() => void handleLoadStarters()}
+                />
+              </div>
             ) : (
               <ul className="mt-3 flex flex-col gap-3">
                 {protocols.map((protocol) => {
@@ -221,6 +255,7 @@ export function ProtocolsView() {
             </Field>
             <Field label="Title">
               <Input
+                ref={protocolTitleRef}
                 placeholder="Vitamin D with breakfast"
                 value={form.title}
                 onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}

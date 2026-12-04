@@ -21,6 +21,15 @@ export interface ModuleManifest {
   order: number;
 }
 
+export type ToastType = 'success' | 'info' | 'warning' | 'error';
+
+/** Short-lived OS-level confirmation message. */
+export interface ToastMessage {
+  id: string;
+  message: string;
+  type: ToastType;
+}
+
 /** Core-owned relation between entities in different modules. */
 export interface CrossModuleLink {
   id: string;

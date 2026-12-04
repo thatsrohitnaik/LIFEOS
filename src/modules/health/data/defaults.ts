@@ -1,5 +1,5 @@
 import type { EntityInput } from '../../../core/types';
-import type { FoodStaple, NutritionTargets } from '../types';
+import type { FoodStaple, HealthProtocol, NutritionTargets } from '../types';
 
 export const DEFAULT_NUTRITION_TARGETS: NutritionTargets = {
   calories: 2000,
@@ -31,7 +31,7 @@ export const COMMON_BIOMARKER_DEFINITIONS: readonly BiomarkerDefinition[] = [
   { markerCode: 'CREATININE', markerLabel: 'Creatinine', unit: 'mg/dL', refMin: 0.7, refMax: 1.3 },
 ];
 
-/** Starter staples so nutrition is usable on first run. */
+/** Optional sample staples loaded only when the user taps the button. */
 export const DEFAULT_FOOD_STAPLES: readonly EntityInput<FoodStaple>[] = [
   {
     name: 'Grilled chicken breast',
@@ -61,15 +61,6 @@ export const DEFAULT_FOOD_STAPLES: readonly EntityInput<FoodStaple>[] = [
     isFavorite: true,
   },
   {
-    name: 'Paneer bhurji',
-    servingLabel: '1 serving',
-    calories: 290,
-    proteinG: 18,
-    carbsG: 8,
-    fatsG: 21,
-    isFavorite: false,
-  },
-  {
     name: 'Oatmeal with milk',
     servingLabel: '1 bowl',
     calories: 320,
@@ -86,5 +77,30 @@ export const DEFAULT_FOOD_STAPLES: readonly EntityInput<FoodStaple>[] = [
     carbsG: 3,
     fatsG: 1,
     isFavorite: true,
+  },
+];
+
+/** Optional starter habits loaded only when the user taps the button. */
+export const DEFAULT_HEALTH_PROTOCOLS: readonly EntityInput<HealthProtocol>[] = [
+  {
+    category: 'supplement',
+    title: 'Vitamin D3',
+    scheduleRule: 'Daily with breakfast',
+    instructions: 'Take with a meal containing fat. Adjust the dose with your clinician.',
+    isActive: true,
+  },
+  {
+    category: 'habit',
+    title: 'Morning hydration',
+    scheduleRule: 'Daily on waking',
+    instructions: 'Drink 500 ml of water before coffee or breakfast.',
+    isActive: true,
+  },
+  {
+    category: 'guideline',
+    title: '10-minute post-meal walk',
+    scheduleRule: 'After lunch and dinner',
+    instructions: 'A short easy walk to support digestion and steady energy.',
+    isActive: true,
   },
 ];

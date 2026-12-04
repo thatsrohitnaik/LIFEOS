@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
+import { BackupReminderDot, LocalTrustBadge } from './LocalTrustBadge';
+import { ToastContainer } from './ToastContainer';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
 import { Field } from './ui/Field';
@@ -42,6 +44,8 @@ export function AppShell() {
   const openBackup = useOSStore((state) => state.openBackup);
   const closeBackup = useOSStore((state) => state.closeBackup);
   const notifyDataChanged = useOSStore((state) => state.notifyDataChanged);
+  const markBackupCompleted = useOSStore((state) => state.markBackupCompleted);
+  const showToast = useOSStore((state) => state.showToast);
 
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [importMode, setImportMode] = useState<ImportMode>('merge');
@@ -60,7 +64,9 @@ export function AppShell() {
     try {
       const json = await exportFullBackup();
       downloadBackupFile(json);
+      markBackupCompleted();
       setBackupMessage('Backup downloaded to this device.');
+      showToast('Backup exported locally');
     } catch (error) {
       setBackupMessage(error instanceof Error ? error.message : 'Export failed.');
     } finally {
@@ -85,6 +91,11 @@ export function AppShell() {
           ? 'Local data replaced from backup.'
           : 'Backup merged into local data.',
       );
+      showToast(
+        importMode === 'replace'
+          ? 'Backup restored locally'
+          : 'Backup merged locally',
+      );
     } catch (error) {
       setBackupMessage(error instanceof Error ? error.message : 'Import failed.');
     } finally {
@@ -105,10 +116,16 @@ export function AppShell() {
               <p className="text-sm text-ink-soft">
                 Local-first. Your data never leaves this device.
               </p>
+              <div className="mt-2">
+                <LocalTrustBadge />
+              </div>
             </div>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={openBackup}>Backup / Restore</Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Button onClick={openBackup}>Backup / Restore</Button>
+              <BackupReminderDot />
+            </div>
             <Button variant="primary" onClick={openQuickAdd}>
               + Quick Add
             </Button>
@@ -244,6 +261,8 @@ export function AppShell() {
         </div>
         {backupMessage && <p className="mt-3 text-sm text-ink-soft">{backupMessage}</p>}
       </Modal>
+
+      <ToastContainer />
     </div>
   );
 }

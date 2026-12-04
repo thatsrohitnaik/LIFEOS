@@ -7,4 +7,5 @@ export {
   exportFullBackup,
   importFullBackup,
   downloadBackupFile,
+  countLocalRecords,
 } from './BackupService';

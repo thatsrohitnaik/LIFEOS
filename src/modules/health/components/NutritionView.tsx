@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { EmptyStateCard } from '../../../core/components/EmptyStateCard';
+import { InfoBanner } from '../../../core/components/InfoBanner';
 import { Button } from '../../../core/components/ui/Button';
 import { Card } from '../../../core/components/ui/Card';
 import { Field } from '../../../core/components/ui/Field';
@@ -87,6 +89,7 @@ export function NutritionView() {
   const logMeal = useHealthStore((state) => state.logMeal);
   const addFoodStaple = useHealthStore((state) => state.addFoodStaple);
   const toggleStapleFavorite = useHealthStore((state) => state.toggleStapleFavorite);
+  const loadSampleStaples = useHealthStore((state) => state.loadSampleStaples);
   const updateNutritionTargets = useHealthStore((state) => state.updateNutritionTargets);
   const storedTargets = useHealthStore((state) => state.settings?.nutritionTargets ?? null);
 
@@ -102,8 +105,10 @@ export function NutritionView() {
   const [isSavingMeal, setIsSavingMeal] = useState(false);
   const [isSavingStaple, setIsSavingStaple] = useState(false);
   const [isSavingTargets, setIsSavingTargets] = useState(false);
+  const [isLoadingSamples, setIsLoadingSamples] = useState(false);
 
   const initializedStaple = useRef(false);
+  const stapleNameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (storedTargets) {
@@ -167,6 +172,27 @@ export function NutritionView() {
       stapleId,
       title: staple ? staple.name : current.title,
     }));
+  }
+
+  function handleCreateFirstStaple() {
+    stapleNameRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    stapleNameRef.current?.focus();
+  }
+
+  async function handleLoadSamples() {
+    if (isLoadingSamples) {
+      return;
+    }
+    setIsLoadingSamples(true);
+    try {
+      await loadSampleStaples();
+    } catch (error) {
+      setStapleMessage(
+        error instanceof Error ? error.message : 'Could not load sample staples.',
+      );
+    } finally {
+      setIsLoadingSamples(false);
+    }
   }
 
   async function handleMealSubmit(event: FormEvent<HTMLFormElement>) {
@@ -274,6 +300,24 @@ export function NutritionView() {
 
   return (
     <div className="flex flex-col gap-4">
+      <InfoBanner
+        id="health-nutrition-staples"
+        title="Staples make meal logging fast"
+        message="Save meals you eat often as Staples once, then log them in a single tap. Past meal logs keep their original macros even if you edit a staple later."
+        variant="info"
+      />
+
+      {staples.length === 0 && meals.length === 0 && (
+        <EmptyStateCard
+          title="Track meals without tedious typing"
+          description="Create reusable meal staples with your target protein and calories, or load sample meals to see how quick logging works."
+          primaryActionLabel="+ Create First Staple"
+          onPrimaryAction={handleCreateFirstStaple}
+          secondaryActionLabel={isLoadingSamples ? 'Loading…' : 'Load Sample Staples'}
+          onSecondaryAction={() => void handleLoadSamples()}
+        />
+      )}
+
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -602,6 +646,7 @@ export function NutritionView() {
             <form className="mt-3 flex flex-col gap-3" onSubmit={handleStapleSubmit}>
               <Field label="Name">
                 <Input
+                  ref={stapleNameRef}
                   placeholder="Chicken salad"
                   value={stapleForm.name}
                   onChange={(event) =>

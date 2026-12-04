@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { EmptyStateCard } from '../../../core/components/EmptyStateCard';
 import { Button } from '../../../core/components/ui/Button';
 import { Card } from '../../../core/components/ui/Card';
 import { Field } from '../../../core/components/ui/Field';
@@ -62,6 +63,7 @@ export function RecordsView() {
   const [selectedMarker, setSelectedMarker] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const reportTitleRef = useRef<HTMLInputElement>(null);
 
   const sortedReports = useMemo(
     () => [...reports].sort((a, b) => b.reportDate.localeCompare(a.reportDate)),
@@ -123,6 +125,11 @@ export function RecordsView() {
         refMax: '',
       },
     ]);
+  }
+
+  function handleAddReport() {
+    reportTitleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    reportTitleRef.current?.focus();
   }
 
   function updateRow(rowId: string, patch: BiomarkerRowPatch) {
@@ -243,6 +250,7 @@ export function RecordsView() {
             </Field>
             <Field label="Title">
               <Input
+                ref={reportTitleRef}
                 placeholder="Annual blood panel"
                 value={form.title}
                 onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
@@ -292,7 +300,10 @@ export function RecordsView() {
                 {rows.map((row) => (
                   <div key={row.rowId} className="rounded-xl bg-surface p-3 shadow-neu-sm">
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
-                      <Field label="Code">
+                      <Field
+                        label="Code"
+                        hint="Use short standard codes like VIT_D, HBA1C, LDL, or TSH so future tests automatically group into one trend chart."
+                      >
                         <Input
                           placeholder="LDL"
                           value={row.markerCode}
@@ -367,7 +378,14 @@ export function RecordsView() {
         <Card className="lg:col-span-2">
           <h3 className="font-medium">Reports</h3>
           {sortedReports.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-soft">No reports saved yet.</p>
+            <div className="mt-3">
+              <EmptyStateCard
+                title="Your private medical vault"
+                description="Store blood test results, prescriptions, and doctor notes locally. Add key biomarkers to compare values across future reports."
+                primaryActionLabel="+ Add Health Report"
+                onPrimaryAction={handleAddReport}
+              />
+            </div>
           ) : (
             <ul className="mt-3 flex flex-col gap-3">
               {sortedReports.map((report) => {
